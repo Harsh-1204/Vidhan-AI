@@ -1,4 +1,4 @@
-# Render.com Deployment Configuration for VidhanAI Backend (Standard Plan)
+# Render.com Deployment Configuration for VidhanAI Backend (Free Tier Demo Mode)
 # https://render.com/docs/yaml
 
 services:
@@ -6,16 +6,20 @@ services:
     name: vidhanai-backend
     env: python
     region: singapore
-    plan: standard
+    plan: free
     rootDir: backend
-    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
-    startCommand: gunicorn --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT app:app
+    buildCommand: pip install --upgrade pip && pip install -r requirements-lite.txt
+    startCommand: gunicorn --workers 1 --threads 2 --timeout 120 --bind 0.0.0.0:$PORT app:app
     healthCheckPath: /api/health
     envVars:
       - key: FLASK_ENV
         value: production
       - key: PYTHONUNBUFFERED
         value: "1"
+      - key: VIDHANAI_DEMO_MODE
+        value: "1"
+      - key: DATABASE_URI
+        sync: false # Set Supabase IPv4 Session Pooler URL in Render Dashboard
       - key: GROQ_API_KEY
         sync: false # Set in Render Dashboard
       - key: VIDHANAI_GROQ_MODEL
@@ -28,7 +32,3 @@ services:
         sync: false # Set exact Vercel HTTPS origin in Render Dashboard
       - key: VIDHANAI_ENABLE_SCHEDULER
         value: "0"
-    disk:
-      name: vidhanai-data
-      mountPath: /opt/render/project/src/backend/instance
-      sizeGB: 2

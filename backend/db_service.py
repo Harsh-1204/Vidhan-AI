@@ -358,11 +358,13 @@ def get_database_stats(app):
         users_count = User.query.count()
 
         vectors_count = 0
-        try:
-            from services.vector_service import DEFAULT_CHROMA_PATH, DEFAULT_COLLECTION_NAME, get_vector_count
-            vectors_count = get_vector_count(DEFAULT_CHROMA_PATH, DEFAULT_COLLECTION_NAME)
-        except Exception:
-            pass
+        import os as _os
+        if _os.environ.get("VIDHANAI_DEMO_MODE", "0") != "1":
+            try:
+                from services.vector_service import DEFAULT_CHROMA_PATH, DEFAULT_COLLECTION_NAME, get_vector_count
+                vectors_count = get_vector_count(DEFAULT_CHROMA_PATH, DEFAULT_COLLECTION_NAME)
+            except Exception:
+                pass
 
         # Count unique search keywords
         unique_keywords = db.session.query(SearchHistory.keyword).distinct().count()
@@ -705,10 +707,17 @@ def get_reading_heatmap(app, days=30):
         from sqlalchemy import func
         
         cutoff_date = datetime.utcnow() - timedelta(days=days)
-        
+        dialect_name = db.engine.dialect.name
+        if dialect_name == 'postgresql':
+            dow_expr = func.extract('dow', UserReadingHistory.viewed_at)
+            hour_expr = func.extract('hour', UserReadingHistory.viewed_at)
+        else:
+            dow_expr = func.strftime('%w', UserReadingHistory.viewed_at)
+            hour_expr = func.strftime('%H', UserReadingHistory.viewed_at)
+
         heatmap_data = db.session.query(
-            func.strftime('%w', UserReadingHistory.viewed_at).label('day_of_week'),
-            func.strftime('%H', UserReadingHistory.viewed_at).label('hour'),
+            dow_expr.label('day_of_week'),
+            hour_expr.label('hour'),
             func.count(UserReadingHistory.id).label('views')
         ).filter(
             UserReadingHistory.viewed_at >= cutoff_date

@@ -42,12 +42,15 @@ logger = logging.getLogger(__name__)
 # Optional imports - handled gracefully so the module loads even if a heavy
 # dependency (transformers, peft, chromadb, textblob, groq) is missing.
 # ---------------------------------------------------------------------------
-try:
-    import chromadb
-    from chromadb.utils import embedding_functions
-    CHROMADB_AVAILABLE = True
-except ImportError:  # pragma: no cover
+if os.environ.get("VIDHANAI_DEMO_MODE", "0") == "1":
     CHROMADB_AVAILABLE = False
+else:
+    try:
+        import chromadb
+        from chromadb.utils import embedding_functions
+        CHROMADB_AVAILABLE = True
+    except ImportError:  # pragma: no cover
+        CHROMADB_AVAILABLE = False
 
 try:
     from textblob import TextBlob

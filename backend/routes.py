@@ -276,6 +276,31 @@ def semantic_search_endpoint():
 
         effective_threshold = ai_service.SEMANTIC_MAX_DISTANCE if max_distance is None else max_distance
 
+        # Demo mode (e.g. Render Free 512 MB RAM): skip ChromaDB/PyTorch and
+        # return grounded DB keyword matches transparently.
+        if os.environ.get('VIDHANAI_DEMO_MODE', '0') == '1':
+            from models import Bill
+            tokens = [t for t in query.split() if len(t) >= 2]
+            q_obj = Bill.query
+            if tokens:
+                conds = [db.or_(Bill.title.ilike(f'%{t}%'), Bill.ministry.ilike(f'%{t}%')) for t in tokens[:6]]
+                q_obj = q_obj.filter(db.and_(*conds))
+            hits = q_obj.order_by(Bill.introduction_date.desc().nullslast()).limit(n_results).all()
+            if not hits and tokens:
+                any_conds = [db.or_(Bill.title.ilike(f'%{t}%'), Bill.ministry.ilike(f'%{t}%')) for t in tokens[:6]]
+                hits = Bill.query.filter(db.or_(*any_conds)).limit(n_results).all()
+            db_results = [b.to_dict() for b in hits]
+            return jsonify({
+                'success': True,
+                'query': query,
+                'count': len(db_results),
+                'results': db_results,
+                'is_semantic': False,
+                'mode': 'demo_keyword_fallback',
+                'no_relevant_results': len(db_results) == 0,
+                'threshold_applied': effective_threshold,
+            }), 200
+
         # 2. Semantic Search execution with distance threshold
         semantic_results = ai_service.semantic_search(
             query, n_results=n_results, max_distance=effective_threshold
@@ -995,6 +1020,11 @@ def index_all_bills():
     _admin, err = _require_admin()
     if err is not None:
         return err
+    if os.environ.get('VIDHANAI_DEMO_MODE', '0') == '1':
+        return jsonify({
+            'success': False,
+            'error': 'ChromaDB vector reindexing is disabled in demo mode (VIDHANAI_DEMO_MODE=1).',
+        }), 503
     try:
         from flask import current_app
         result = db_service.index_all_prs_bills(current_app)
@@ -2587,6 +2617,8 @@ def agent_research():
         max_steps = max(1, min(max_steps, 12))  # bound for safety
 
         use_llm_planner = bool(data.get("use_llm_planner", False))
+        if os.environ.get('VIDHANAI_DEMO_MODE', '0') == '1':
+            use_llm_planner = False  # Never import CrewAI/LiteLLM on 512 MB Free tier
 
         from agents import run_research
 
@@ -2655,11 +2687,12 @@ def architecture_inventory():
 
         tools = get_tool_inventory()
         vectors_count = 0
-        try:
-            from services.vector_service import DEFAULT_CHROMA_PATH, DEFAULT_COLLECTION_NAME, get_vector_count
-            vectors_count = get_vector_count(DEFAULT_CHROMA_PATH, DEFAULT_COLLECTION_NAME)
-        except Exception:
-            pass
+        if os.environ.get('VIDHANAI_DEMO_MODE', '0') != '1':
+            try:
+                from services.vector_service import DEFAULT_CHROMA_PATH, DEFAULT_COLLECTION_NAME, get_vector_count
+                vectors_count = get_vector_count(DEFAULT_CHROMA_PATH, DEFAULT_COLLECTION_NAME)
+            except Exception:
+                pass
 
         architecture = {
             "service": "VidhanAI",

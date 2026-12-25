@@ -198,18 +198,33 @@ def create_app(config_overrides: dict | None = None) -> Flask:
         else os.environ.get("VIDHANAI_N8N_SECRET", "")
     )
 
-    app.config.update(
-        SQLALCHEMY_DATABASE_URI=os.environ.get(
-            "DATABASE_URI", f"sqlite:///{db_path}"
-        ),
-        SQLALCHEMY_TRACK_MODIFICATIONS=False,
-        SQLALCHEMY_ENGINE_OPTIONS={
+    raw_db_uri = os.environ.get("DATABASE_URI", f"sqlite:///{db_path}").strip()
+    if raw_db_uri.startswith("postgres://"):
+        raw_db_uri = "postgresql://" + raw_db_uri[len("postgres://"):]
+
+    is_postgres = raw_db_uri.startswith("postgresql")
+    engine_options = (
+        {
+            "pool_pre_ping": True,
+            "pool_size": 2,
+            "max_overflow": 2,
+            "pool_recycle": 300,
+            "pool_timeout": 30,
+        }
+        if is_postgres
+        else {
             "pool_pre_ping": True,
             "pool_size": 10,
             "max_overflow": 20,
             "pool_recycle": 3600,
             "pool_timeout": 30,
-        },
+        }
+    )
+
+    app.config.update(
+        SQLALCHEMY_DATABASE_URI=raw_db_uri,
+        SQLALCHEMY_TRACK_MODIFICATIONS=False,
+        SQLALCHEMY_ENGINE_OPTIONS=engine_options,
         SECRET_KEY=secret_key,
         VIDHANAI_N8N_SECRET=str(n8n_shared_secret or "").strip(),
         JSON_SORT_KEYS=False,

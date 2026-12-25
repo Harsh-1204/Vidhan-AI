@@ -1,0 +1,30 @@
+# Lightweight dependencies for Render Free (512 MB RAM) demo mode (VIDHANAI_DEMO_MODE=1).
+# Excludes heavy local ML packages (torch, sentence-transformers, transformers,
+# chromadb, onnxruntime, crewai, litellm, scipy, pandas, numpy, evaluation/test libs).
+
+# Core Framework
+Flask==3.0.0
+Flask-SQLAlchemy==3.1.1
+Flask-CORS==4.0.0
+gunicorn>=21.2.0
+
+# Database (PostgreSQL via Supabase Session Pooler / Neon)
+SQLAlchemy>=2.0.23
+psycopg2-binary>=2.9.9
+
+# Security
+Werkzeug==3.0.1
+PyJWT>=2.8.0
+
+# Web Scraping & PDF Extraction
+beautifulsoup4==4.12.2
+requests>=2.32.3
+lxml>=5.1.0
+pdfplumber==0.11.11
+pdfminer.six==20260107
+pypdfium2==5.16.0
+
+# Cloud AI & Utilities
+groq>=0.4.2
+python-dotenv>=1.2.2
+APScheduler==3.10.4
