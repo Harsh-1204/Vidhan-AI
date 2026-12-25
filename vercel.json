@@ -1,0 +1,14 @@
+{
+  "buildCommand": "cd frontend_new && npm install && npm run build",
+  "outputDirectory": "frontend_new/dist",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://vidhanai-backend.onrender.com/api/:path*"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

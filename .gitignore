@@ -1,0 +1,123 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+.venv/
+venv/
+ENV/
+env/
+
+# Flask
+instance/
+.webassets-cache
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Environment variables
+.env
+.env.local
+.env.production
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Logs
+*.log
+logs/
+pip-log.txt
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+dist/
+dist-ssr/
+*.local
+
+# Build files
+build/
+.cache/
+
+# Temporary files
+*.tmp
+*.temp
+temp/
+tmp/
+
+# Archives (keep EDA analysis but ignore large output files)
+archive/eda_output/*.png
+archive/eda_output/*.jpg
+archive/data_export/*.csv
+
+# n8n
+n8n-data/
+
+# OS
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# Backup files
+*.bak
+*.backup
+*~
+
+# Phase 2 LoRA artifacts (trained weights are large; commit config + notebook, not weights)
+notebooks/lora_model/*.safetensors
+notebooks/lora_model/*.bin
+notebooks/**/*.zip
+
+# Large root-level Kaggle download (GGUF-export output; extract the .gguf, don't commit)
+/results.zip
+
+# Ruff linter cache
+.ruff_cache/
+
+# Local chat dumps
+claude-chat.md
+
+# Coursework / paper source documents (not code — stay local only)
+*.docx
+PHASE1_STATUS.md
+PHASE2_STATUS.md
+plan.md
+docs/IEEE_Report.md
+docs/failure_cases.md
+
+# Generated eval outputs (regenerable by scripts/ml_pipeline/3_calculate_metrics.py)
+docs/evaluation_results.csv
+docs/metrics_summary.json
+docs/*.png

@@ -1,0 +1,296 @@
+{
+  "name": "VidhanAI - Welcome Email on Subscribe",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "vidhanai-welcome-email",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "wf-welcome-01-webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -480,
+        0
+      ],
+      "webhookId": "vidhanai-welcome-email"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const body = $json.body || $json;\nconst sub = body.subscription || body;\nconst alerts = Array.isArray(body.welcome_alerts) ? body.welcome_alerts : [];\nconst recent = Array.isArray(body.recent_matches) ? body.recent_matches : [];\nif (!sub.email) throw new Error('email missing');\n\nfunction esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;'); }\nfunction fmtDate(d) { try { return d ? new Date(d).toLocaleDateString('en-IN', { day:'numeric', month:'long', year:'numeric' }) : 'Unknown'; } catch(e) { return String(d); } }\n\nlet billCards = '';\nfor (const a of alerts.slice(0, 3)) {\n  const summaryHtml = esc(a.summary).replace(/\\n/g, '<br>');\n  billCards += '<div style=\"background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #7c3aed;border-radius:12px;padding:20px;margin-bottom:16px;\">'\n    + '<h2 style=\"margin:0 0 6px;color:#0f172a;font-size:17px;\">' + esc(a.bill_title) + '</h2>'\n    + '<p style=\"margin:0 0 12px;color:#64748b;font-size:13px;\">Ministry of ' + esc(a.bill_ministry) + ' &bull; Status: ' + esc(a.bill_status) + '</p>'\n    + '<div style=\"color:#334155;font-size:14px;line-height:1.65;\">' + summaryHtml + '</div>'\n    + (a.bill_url ? '<p style=\"margin:14px 0 0;\"><a href=\"' + a.bill_url + '\" style=\"color:#7c3aed;font-weight:600;\">Read the full bill on PRS India</a></p>' : '')\n    + '</div>';\n}\n\nlet recentSection = '';\nif (!billCards && recent.length > 0) {\n  let rows = '';\n  for (const m of recent.slice(0, 3)) {\n    const titleHtml = m.url ? '<a href=\"' + m.url + '\" style=\"color:#0f172a;font-weight:600;text-decoration:none;\">' + esc(m.title) + '</a>' : '<strong style=\"color:#0f172a;\">' + esc(m.title) + '</strong>';\n    rows += '<tr><td style=\"padding:10px 8px;border-bottom:1px solid #e2e8f0;\">' + titleHtml\n      + '<div style=\"color:#64748b;font-size:12px;margin-top:2px;\">' + esc(m.ministry) + ' &bull; ' + esc(m.status) + ' &bull; ' + fmtDate(m.introduction_date) + '</div></td></tr>';\n  }\n  recentSection = '<p style=\"color:#334155;font-size:14px;\">You will now get an email whenever a new bill matches your topics. Here are three recent examples:</p>'\n    + '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">' + rows + '</table>';\n}\n\nconst topics = [].concat(sub.keywords || [], sub.ministries || []).join(', ') || 'your topics';\nconst subject = billCards ? 'Your VidhanAI bill tracker is live' : 'Welcome to VidhanAI alerts';\n\nconst html = '<!doctype html><html><body style=\"margin:0;padding:0;background:#eef2f7;font-family:Arial,sans-serif;\">'\n  + '<div style=\"max-width:640px;margin:0 auto;padding:24px;\">'\n  + '<div style=\"text-align:center;margin-bottom:20px;\"><span style=\"display:inline-block;background:#7c3aed;color:#fff;border-radius:12px;padding:10px 16px;font-size:18px;font-weight:700;\">VidhanAI</span></div>'\n  + '<div style=\"background:#ffffff;border-radius:16px;padding:28px;border:1px solid #e2e8f0;\">'\n  + '<h1 style=\"margin:0 0 8px;color:#0f172a;font-size:22px;\">Welcome to VidhanAI Alerts</h1>'\n  + '<p style=\"margin:0 0 18px;color:#475569;font-size:14px;line-height:1.6;\">You are now tracking <strong>' + esc(topics) + '</strong>. This inbox is your window into the Indian Parliament.</p>'\n  + billCards + recentSection\n  + (billCards || recent.length ? '' : '<p style=\"color:#334155;font-size:14px;\">No matching bills yet - you will be the first to know when one lands.</p>')\n  + '<hr style=\"border:none;border-top:1px solid #e2e8f0;margin:22px 0;\">'\n  + '<p style=\"margin:0;color:#94a3b8;font-size:12px;line-height:1.6;\">Summaries are AI-generated for educational purposes and may contain errors - always check the official bill text on PRS India.</p>'\n  + '</div></div></body></html>';\n\nconst notificationIds = alerts.map((a) => a && a.notification_id).filter((id) => id !== null && id !== undefined);\nreturn { json: { email: sub.email, subject, html, notification_ids: notificationIds, notification_id: notificationIds[0] ?? null } };"
+      },
+      "id": "wf-welcome-02-build",
+      "name": "Build welcome email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "email",
+        "operation": "send",
+        "fromEmail": "VidhanAI <noreply@example.com>",
+        "toEmail": "={{ $json.email }}",
+        "subject": "=VidhanAI | {{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "wf-welcome-03-send",
+      "name": "Send email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        -40,
+        0
+      ],
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "smtp": {
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\nconst built = $('Build welcome email').first().json;\nconst smtp = (items[0] && items[0].json) || {};\nconst accepted = Array.isArray(smtp.accepted) ? smtp.accepted : [];\nconst rejected = Array.isArray(smtp.rejected) ? smtp.rejected : [];\nif (accepted.length === 0 || rejected.length > 0) {\n  throw new Error('SMTP delivery not accepted');\n}\nconst ids = Array.isArray(built.notification_ids)\n  ? built.notification_ids.filter((id) => id !== null && id !== undefined)\n  : [];\nif (ids.length === 0) {\n  return [{ json: { has_notification_id: false, delivered: true, notification_ids: [], message_id: smtp.messageId || null } }];\n}\nreturn ids.map((id) => ({\n  json: { has_notification_id: true, notification_id: id, notification_ids: ids, delivered: true, message_id: smtp.messageId || null }\n}));"
+      },
+      "id": "wf-welcome-04-verify",
+      "name": "Verify SMTP & Prepare Callbacks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        180,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-notif-id",
+              "leftValue": "={{ $json.has_notification_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "wf-welcome-05-if",
+      "name": "Has notification ID?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://127.0.0.1:5000/api/notifications/{{ $json.notification_id }}/sent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ delivery_confirmed: true, message_id: $json.message_id }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "wf-welcome-06-callback",
+      "name": "Mark notification sent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        620,
+        -80
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "VidhanAI Shared Secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\nconst prep = $('Verify SMTP & Prepare Callbacks').all().map((i) => i.json);\nconst hasNotif = prep.some((p) => p.has_notification_id);\nconst ids = prep.filter((p) => p.has_notification_id).map((p) => p.notification_id);\nconst anyCallbackFailed = hasNotif && items.some((i) => Boolean(i.json && i.json.error) || i.json.success === false);\nreturn [{\n  json: {\n    delivered: true,\n    marked_sent: hasNotif ? !anyCallbackFailed : true,\n    skipped_callback: !hasNotif,\n    notification_ids: ids\n  }\n}];"
+      },
+      "id": "wf-welcome-07-response",
+      "name": "Format Webhook Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\nconst built = $('Build welcome email').first().json;\nconst errMsg = (items[0] && items[0].json && (items[0].json.message || (items[0].json.error && items[0].json.error.message))) || 'SMTP welcome email delivery failed';\nconst ids = Array.isArray(built.notification_ids) ? built.notification_ids.filter((id) => id !== null && id !== undefined) : [];\nif (ids.length === 0) {\n  return [{ json: { has_notification_id: false, notification_ids: [], error: String(errMsg).slice(0, 500) } }];\n}\nreturn [{ json: { has_notification_id: true, notification_id: ids[0], notification_ids: ids, error: String(errMsg).slice(0, 500) } }];"
+      },
+      "id": "wf-welcome-08-fail-prep",
+      "name": "Prepare Welcome Failure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        180,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://127.0.0.1:5000/api/notifications/{{ $json.notification_id }}/failed",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ error: $json.error, notification_ids: $json.notification_ids }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "wf-welcome-09-fail-cb",
+      "name": "Mark notification failed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        620,
+        180
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "VidhanAI Shared Secret"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Build welcome email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build welcome email": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send email": {
+      "main": [
+        [
+          {
+            "node": "Verify SMTP & Prepare Callbacks",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Welcome Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Welcome Failure": {
+      "main": [
+        [
+          {
+            "node": "Mark notification failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify SMTP & Prepare Callbacks": {
+      "main": [
+        [
+          {
+            "node": "Has notification ID?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has notification ID?": {
+      "main": [
+        [
+          {
+            "node": "Mark notification sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark notification sent": {
+      "main": [
+        [
+          {
+            "node": "Format Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
